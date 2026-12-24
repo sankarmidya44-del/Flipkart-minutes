@@ -1,0 +1,42 @@
+{
+  "name": "wifi",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed.mjs",
+    "test": "node --import ./tests/register-paths.mjs --test tests/production-upgrade.test.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^7.10.1",
+    "canvas-confetti": "^1.9.4",
+    "clsx": "^2.1.1",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.65.0",
+    "next": "16.4.3",
+    "nodemailer": "^8.0.5",
+    "pg": "^8.20.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "resend": "^6.36.0",
+    "tailwind-merge": "^3.7.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@tailwindcss/turbopack": "^4",
+    "@types/node": "^20",
+    "@types/nodemailer": "^7.0.11",
+    "@types/pg": "^8.20.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.3",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

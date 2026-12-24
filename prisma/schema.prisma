@@ -1,0 +1,231 @@
+// Flipkart Minutes Production Prisma Schema (reference & client types)
+// Runtime SQL migrations live in db/migrations/001_initial_schema.sql
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  DARK_STORE_PICKER
+  DELIVERY_RIDER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  ORDER_CONFIRMED
+  PACKING_AT_DARK_STORE
+  OUT_FOR_DELIVERY
+  ARRIVED_AT_LOCATION
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  STRIPE
+  COD
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  REFUNDED
+  CANCELLED
+}
+
+enum ReservationStatus {
+  ACTIVE
+  COMMITTED
+  RELEASED
+  EXPIRED
+}
+
+model User {
+  id           String   @id
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String   @map("password_hash")
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  orders       Order[]  @relation("CustomerOrders")
+  deliveries   Order[]  @relation("RiderOrders")
+
+  @@index([role])
+  @@map("users")
+}
+
+model Category {
+  id        String    @id
+  name      String
+  slug      String    @unique
+  icon      String
+  badge     String?
+  sortOrder Int       @default(0) @map("sort_order")
+  createdAt DateTime  @default(now()) @map("created_at")
+  products  Product[]
+
+  @@map("categories")
+}
+
+model DarkStore {
+  id        String   @id
+  name      String
+  address   String
+  latitude  Float
+  longitude Float
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  orders    Order[]
+
+  @@map("dark_stores")
+}
+
+model Product {
+  id                 String             @id
+  name               String
+  description        String
+  pricePaise         Int                @map("price_paise")
+  originalPricePaise Int                @map("original_price_paise")
+  discount           String?
+  unit               String
+  categorySlug       String             @map("category_slug")
+  category           Category           @relation(fields: [categorySlug], references: [slug])
+  imageUrl           String             @map("image_url")
+  stockOnHand        Int                @map("stock_on_hand")
+  reservedStock      Int                @default(0) @map("reserved_stock")
+  isActive           Boolean            @default(true) @map("is_active")
+  isFastSelling      Boolean            @default(false) @map("is_fast_selling")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  orderItems         OrderItem[]
+  reservations       StockReservation[]
+
+  @@index([categorySlug])
+  @@map("products")
+}
+
+model Order {
+  id                   String            @id
+  customerId           String            @map("customer_id")
+  customer             User              @relation("CustomerOrders", fields: [customerId], references: [id])
+  customerName         String            @map("customer_name")
+  customerEmail        String            @map("customer_email")
+  customerPhone        String            @map("customer_phone")
+  deliveryLabel        String            @default("Home") @map("delivery_label")
+  deliveryStreet       String            @map("delivery_street")
+  deliveryArea         String            @map("delivery_area")
+  deliveryCity         String            @map("delivery_city")
+  deliveryLat          Float             @map("delivery_lat")
+  deliveryLng          Float             @map("delivery_lng")
+  deliveryInstructions String?           @map("delivery_instructions")
+  darkStoreId          String            @map("dark_store_id")
+  darkStore            DarkStore         @relation(fields: [darkStoreId], references: [id])
+  riderId              String?           @map("rider_id")
+  rider                User?             @relation("RiderOrders", fields: [riderId], references: [id])
+  itemTotalPaise       Int               @map("item_total_paise")
+  handlingFeePaise     Int               @map("handling_fee_paise")
+  deliveryFeePaise     Int               @map("delivery_fee_paise")
+  tipPaise             Int               @default(0) @map("tip_paise")
+  totalPaise           Int               @map("total_paise")
+  paymentProvider      PaymentProvider   @map("payment_provider")
+  paymentStatus        PaymentStatus     @map("payment_status")
+  paymentOrderId       String?           @map("payment_order_id")
+  paymentId            String?           @map("payment_id")
+  idempotencyKey       String?           @unique @map("idempotency_key")
+  status               OrderStatus
+  deliveryOtpHash      String            @map("delivery_otp_hash")
+  otpAttempts          Int               @default(0) @map("otp_attempts")
+  otpLockedUntil       DateTime?         @map("otp_locked_until")
+  otpVerifiedAt        DateTime?         @map("otp_verified_at")
+  estimatedDeliveryAt  DateTime?         @map("estimated_delivery_at")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+  items                OrderItem[]
+  reservations         StockReservation[]
+  events               OrderEvent[]
+  riderTracking        RiderTracking?
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([riderId, status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String  @id
+  orderId        String  @map("order_id")
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String  @map("product_id")
+  product        Product @relation(fields: [productId], references: [id])
+  name           String
+  unitPricePaise Int     @map("unit_price_paise")
+  quantity       Int
+  unit           String
+  imageUrl       String  @map("image_url")
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model StockReservation {
+  id        String            @id
+  orderId   String            @map("order_id")
+  order     Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String            @map("product_id")
+  product   Product           @relation(fields: [productId], references: [id])
+  quantity  Int
+  status    ReservationStatus
+  expiresAt DateTime          @map("expires_at")
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  @@index([status, expiresAt])
+  @@index([orderId])
+  @@map("stock_reservations")
+}
+
+model OrderEvent {
+  seq       BigInt   @id @default(autoincrement())
+  eventId   String   @unique @map("event_id")
+  topic     String
+  orderId   String?  @map("order_id")
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  eventType String   @map("event_type")
+  actorId   String?  @map("actor_id")
+  actorRole String?  @map("actor_role")
+  payload   Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([topic, seq])
+  @@index([orderId, seq])
+  @@map("order_events")
+}
+
+model RiderTracking {
+  orderId         String    @id @map("order_id")
+  order           Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  riderId         String    @map("rider_id")
+  consentGranted  Boolean   @default(false) @map("consent_granted")
+  trackingEnabled Boolean   @default(false) @map("tracking_enabled")
+  lastLat         Float?    @map("last_lat")
+  lastLng         Float?    @map("last_lng")
+  accuracyMeters  Float?    @map("accuracy_meters")
+  speedKmh        Float?    @map("speed_kmh")
+  heading         Float?
+  lastReportedAt  DateTime? @map("last_reported_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([trackingEnabled, lastReportedAt])
+  @@map("rider_tracking")
+}
