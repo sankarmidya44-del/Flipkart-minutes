@@ -39,27 +39,27 @@ const BANNERS = [
   },
   {
     id: 2,
-    tag: 'FASHION & FOOTWEAR DROP',
-    title: 'Dresses, Kurtis & Cloud Sneakers at 50% OFF',
+    tag: 'GIRLS & BOYS FASHION DROP',
+    title: 'Short & Long Dresses, Sarees, Suits, Shirts & Pants',
     subtitle:
-      'Summer wrap dresses, indigo kurtis, linen shirts & cushioned running sneakers delivered straight from Hub #04.',
-    cta: 'Shop Dresses & Fashion',
+      'Kanjivaram sarees, party gowns, formal blazer suits, linen shirts, jeans & cargo pants delivered in minutes.',
+    cta: 'Shop Dresses & Sarees',
     category: 'dresses-fashion',
     bgGradient: 'from-rose-700 via-pink-700 to-indigo-900',
     emoji: '👗',
-    highlights: ['Floral Dresses', 'Ethnic Kurtis', 'Linen Shirts', 'Street Hoodies'],
+    highlights: ['Short & Long Dress', 'Silk Sarees', 'Formal Suits', 'Wide Pants'],
   },
   {
     id: 3,
-    tag: 'SNEAKERS & FOOTWEAR FEST',
-    title: 'Running Sneakers, Loafers & Comfort Sliders',
+    tag: 'BOYS WEAR & FOOTWEAR FEST',
+    title: 'Formal Suits, Shirts, Denim & Formal/Sports Shoes',
     subtitle:
-      'Fresh low-top court sneakers and cushioned everyday sliders ready for instant dispatch.',
-    cta: 'Shop Shoes & Footwear',
-    category: 'shoes-footwear',
+      'Office & wedding blazers, formal cotton shirts, chinos, running sneakers, Oxfords & heels ready to ship.',
+    cta: 'Shop Boys Fashion',
+    category: 'mens-boys-fashion',
     bgGradient: 'from-emerald-700 via-teal-800 to-slate-900',
-    emoji: '👟',
-    highlights: ['Running Shoes', 'White Sneakers', 'Suede Loafers', 'Recovery Sliders'],
+    emoji: '👔',
+    highlights: ['Formal Suits', 'Shirts & Jeans', 'Oxford Shoes', 'Running Sneakers'],
   },
   {
     id: 4,
@@ -72,6 +72,18 @@ const BANNERS = [
     bgGradient: 'from-slate-900 via-indigo-900 to-blue-800',
     emoji: '🎧',
     highlights: ['ANC Earbuds', 'Smartwatches', 'Power Banks', '33W GaN'],
+  },
+  {
+    id: 5,
+    tag: 'DUM BIRYANI & FRESH JUICES',
+    title: 'Hyderabadi, Kolkata, Mutton & Veg Biryani + Cold Juices',
+    subtitle:
+      'Piping hot Dum Biryani, Butter Chicken, Thalis, Masala Dosa paired with 10+ chilled fruit & sugarcane juices.',
+    cta: 'Order Biryani & Meals',
+    category: 'biryani-meals',
+    bgGradient: 'from-orange-700 via-red-700 to-amber-900',
+    emoji: '🍛',
+    highlights: ['Chicken & Mutton', 'Kolkata & Egg', 'Paneer & Veg', '10+ Fresh Juices'],
   },
 ];
 
@@ -161,9 +173,8 @@ export default function BannerCarousel({
                 type="button"
                 aria-label={`Go to slide ${idx + 1}`}
                 onClick={() => setCurrentSlide(idx)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  currentSlide === idx ? 'w-6 bg-[#FFE500]' : 'w-2 bg-white/40 hover:bg-white/70'
-                }`}
+                className={`h-1.5 rounded-full transition-all duration-300 ${currentSlide === idx ? 'w-6 bg-[#FFE500]' : 'w-2 bg-white/40 hover:bg-white/70'
+                  }`}
               />
             ))}
           </div>

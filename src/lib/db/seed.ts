@@ -45,7 +45,17 @@ export async function seedDatabase(db: DbAdapter): Promise<void> {
           category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling,
           created_at, updated_at
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-        ON CONFLICT (id) DO NOTHING`,
+        ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name,
+          description = EXCLUDED.description,
+          price_paise = EXCLUDED.price_paise,
+          original_price_paise = EXCLUDED.original_price_paise,
+          discount = EXCLUDED.discount,
+          unit = EXCLUDED.unit,
+          category_slug = EXCLUDED.category_slug,
+          image_url = EXCLUDED.image_url,
+          is_fast_selling = EXCLUDED.is_fast_selling,
+          updated_at = EXCLUDED.updated_at`,
         [
           prod.id,
           prod.name,
