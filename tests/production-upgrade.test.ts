@@ -32,8 +32,20 @@ import {
 import { fetchMissedEvents } from '../src/lib/realtime/event-bus';
 import { canAccessOrder, createSessionToken, type SessionUser } from '../src/lib/security/auth';
 import { POST as registerRoute } from '../src/app/api/auth/register/route';
+import { POST as changePasswordRoute } from '../src/app/api/auth/password/route';
 import { GET as ordersListRoute, POST as createOrderRoute } from '../src/app/api/orders/route';
 import { GET as sseStreamRoute } from '../src/app/api/events/stream/route';
+import {
+  GET as adminProductsGetRoute,
+  POST as adminProductsPostRoute,
+} from '../src/app/api/admin/products/route';
+import { PATCH as adminProductPatchRoute } from '../src/app/api/admin/products/[id]/route';
+import { POST as adminStaffPostRoute } from '../src/app/api/admin/riders/route';
+import {
+  DELETE as addressDeleteRoute,
+  GET as addressGetRoute,
+  POST as addressPostRoute,
+} from '../src/app/api/addresses/route';
 
 let customer1: SessionUser;
 let customer2: SessionUser;
@@ -570,4 +582,172 @@ test('7. Unconfigured payment providers fail fast without reserving stock and ca
 
   const catalog = await getCatalog();
   assert.ok(catalog.latestEventSeq > 0);
+});
+
+test('8. Admin catalog CRUD, picker restock-only permissions, and staff creation', async () => {
+  const adminToken = createSessionToken(admin);
+  const pickerToken = createSessionToken(picker);
+  const custToken = createSessionToken(customer1);
+
+  // Customer cannot view admin catalog
+  const custRes = await adminProductsGetRoute(
+    new NextRequest('http://localhost:3000/api/admin/products', {
+      headers: { Authorization: `Bearer ${custToken}` },
+    })
+  );
+  assert.equal(custRes.status, 403);
+
+  // Picker cannot create new product (ADMIN only)
+  const pickerCreate = await adminProductsPostRoute(
+    new NextRequest('http://localhost:3000/api/admin/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pickerToken}` },
+      body: JSON.stringify({
+        name: 'Test Item',
+        description: 'Fresh test item',
+        priceRupees: 45,
+        unit: '250 g',
+        categorySlug: 'dairy-bread-eggs',
+        stockOnHand: 10,
+      }),
+    })
+  );
+  assert.equal(pickerCreate.status, 403);
+
+  // Admin creates product
+  const adminCreate = await adminProductsPostRoute(
+    new NextRequest('http://localhost:3000/api/admin/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        name: 'Organic Cow Ghee',
+        description: 'Pure A2 cultured ghee',
+        priceRupees: 299,
+        originalPriceRupees: 350,
+        unit: '200 ml',
+        categorySlug: 'dairy-bread-eggs',
+        stockOnHand: 5,
+        isFastSelling: true,
+      }),
+    })
+  );
+  assert.equal(adminCreate.status, 201);
+  const createdBody = await adminCreate.json();
+  const prodId = createdBody.product.id as string;
+  assert.equal(createdBody.product.stock, 5);
+
+  // Picker can restock (+5)
+  const pickerRestock = await adminProductPatchRoute(
+    new NextRequest(`http://localhost:3000/api/admin/products/${prodId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pickerToken}` },
+      body: JSON.stringify({ restockDelta: 5 }),
+    }),
+    { params: Promise.resolve({ id: prodId }) }
+  );
+  assert.equal(pickerRestock.status, 200);
+  const restockJson = await pickerRestock.json();
+  assert.equal(restockJson.product.stockOnHand, 10);
+
+  // Picker cannot change price
+  const pickerPriceEdit = await adminProductPatchRoute(
+    new NextRequest(`http://localhost:3000/api/admin/products/${prodId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pickerToken}` },
+      body: JSON.stringify({ priceRupees: 100 }),
+    }),
+    { params: Promise.resolve({ id: prodId }) }
+  );
+  assert.equal(pickerPriceEdit.status, 403);
+
+  // Admin creates a new rider account
+  const staffRes = await adminStaffPostRoute(
+    new NextRequest('http://localhost:3000/api/admin/riders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        name: 'Suresh Rider',
+        email: `rider_${Date.now()}@flipkartminutes.test`,
+        password: 'RiderPass@123',
+        role: 'DELIVERY_RIDER',
+      }),
+    })
+  );
+  assert.equal(staffRes.status, 201);
+  const staffJson = await staffRes.json();
+  assert.equal(staffJson.user.role, 'DELIVERY_RIDER');
+});
+
+test('9. Saved customer addresses CRUD and authenticated password change', async () => {
+  const token1 = createSessionToken(customer1);
+  const token2 = createSessionToken(customer2);
+
+  // Create saved address for customer1
+  const postRes = await addressPostRoute(
+    new NextRequest('http://localhost:3000/api/addresses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token1}` },
+      body: JSON.stringify({
+        label: 'Gym',
+        street: '2nd Floor, Cult Arena',
+        area: 'Koramangala',
+        city: 'Bengaluru',
+        coordinates: { lat: 12.934, lng: 77.624 },
+        isDefault: true,
+      }),
+    })
+  );
+  assert.equal(postRes.status, 201);
+  const saved = (await postRes.json()).address;
+
+  // customer2 cannot see or delete customer1's address
+  const list2 = await addressGetRoute(
+    new NextRequest('http://localhost:3000/api/addresses', {
+      headers: { Authorization: `Bearer ${token2}` },
+    })
+  );
+  assert.equal((await list2.json()).addresses.length, 0);
+
+  const del2 = await addressDeleteRoute(
+    new NextRequest(`http://localhost:3000/api/addresses?id=${saved.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token2}` },
+    })
+  );
+  assert.equal(del2.status, 404);
+
+  // customer1 sees & deletes address
+  const list1 = await addressGetRoute(
+    new NextRequest('http://localhost:3000/api/addresses', {
+      headers: { Authorization: `Bearer ${token1}` },
+    })
+  );
+  assert.equal((await list1.json()).addresses.length, 1);
+
+  const del1 = await addressDeleteRoute(
+    new NextRequest(`http://localhost:3000/api/addresses?id=${saved.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token1}` },
+    })
+  );
+  assert.equal(del1.status, 200);
+
+  // Password change rejects wrong current password and accepts valid update
+  const badPwd = await changePasswordRoute(
+    new NextRequest('http://localhost:3000/api/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token1}` },
+      body: JSON.stringify({ currentPassword: 'WrongPassword1', newPassword: 'NewPassword@123' }),
+    })
+  );
+  assert.equal(badPwd.status, 401);
+
+  const goodPwd = await changePasswordRoute(
+    new NextRequest('http://localhost:3000/api/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token1}` },
+      body: JSON.stringify({ currentPassword: 'Customer@1234', newPassword: 'NewPassword@123' }),
+    })
+  );
+  assert.equal(goodPwd.status, 200);
 });

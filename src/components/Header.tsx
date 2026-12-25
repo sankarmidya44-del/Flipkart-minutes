@@ -13,9 +13,11 @@ import {
   User,
   LogOut,
   Sparkles,
+  KeyRound,
 } from 'lucide-react';
 import { AuthUser, DeliveryAddress } from '@/types';
 import AddressModal from './AddressModal';
+import PasswordModal from './PasswordModal';
 import ConnectionBadge from './ConnectionBadge';
 import { ConnectionHealth } from '@/hooks/useEventStream';
 
@@ -51,6 +53,7 @@ export default function Header({
   lastEventSeq,
 }: HeaderProps) {
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   const isOps = user?.role === 'ADMIN' || user?.role === 'DARK_STORE_PICKER';
   const isRider = user?.role === 'DELIVERY_RIDER' || user?.role === 'ADMIN';
@@ -156,6 +159,14 @@ export default function Header({
                 </div>
                 <button
                   type="button"
+                  onClick={() => setIsPasswordModalOpen(true)}
+                  title="Change Password"
+                  className="p-1.5 rounded-full bg-white hover:bg-blue-50 text-slate-600 hover:text-[#2874F0] border border-slate-200 transition"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={onLogout}
                   title="Sign Out"
                   className="p-1.5 rounded-full bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 transition"
@@ -244,7 +255,16 @@ export default function Header({
         onClose={() => setIsAddressModalOpen(false)}
         selectedAddress={selectedAddress}
         onSelectAddress={onSelectAddress}
+        user={user}
       />
+
+      {user && (
+        <PasswordModal
+          isOpen={isPasswordModalOpen}
+          onClose={() => setIsPasswordModalOpen(false)}
+          userEmail={user.email}
+        />
+      )}
     </>
   );
 }

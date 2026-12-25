@@ -129,6 +129,10 @@ export default function HomePage() {
     enabled: !isLoading,
     initialLastEventSeq: catalogSeq,
     onEvent: (ev) => {
+      if (ev.eventType === 'CATALOG_UPDATED') {
+        void loadCatalog();
+        return;
+      }
       if (ev.eventType === 'INVENTORY_UPDATED' && ev.payload) {
         const productId = String(ev.payload.productId || '');
         const availableStock = Number(ev.payload.availableStock);

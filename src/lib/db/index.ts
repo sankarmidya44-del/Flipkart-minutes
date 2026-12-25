@@ -36,23 +36,27 @@ async function initializeAdapter(): Promise<DbAdapter> {
       throw new Error(`PostgreSQL connection failed: ${health.error}`);
     }
 
-    // Verify migrations were applied in production; auto-apply only in dev if requested
+    const pgMigrations = ['001_initial_schema', '002_user_addresses'];
     const migrationRows = await pgAdapter
-      .query<{ version: string }>(`SELECT version FROM schema_migrations WHERE version = $1`, ['001_initial_schema'])
+      .query<{ version: string }>(`SELECT version FROM schema_migrations`)
       .catch(() => []);
+    const appliedVersions = new Set(migrationRows.map((r) => r.version));
 
-    if (migrationRows.length === 0) {
+    for (const version of pgMigrations) {
+      if (appliedVersions.has(version)) continue;
       if (process.env.AUTO_MIGRATE === 'true' || !isProduction) {
-        const sqlPath = path.join(process.cwd(), 'db', 'migrations', '001_initial_schema.sql');
+        const sqlPath = path.join(process.cwd(), 'db', 'migrations', `${version}.sql`);
         const migrationSql = fs.readFileSync(sqlPath, 'utf-8');
         await pgAdapter.getPool().query(migrationSql);
         await pgAdapter.execute(
           `INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING`,
-          ['001_initial_schema']
+          [version]
         );
-        await seedDatabase(pgAdapter);
+        if (version === '001_initial_schema') {
+          await seedDatabase(pgAdapter);
+        }
       } else {
-        throw new Error('PostgreSQL schema_migrations missing 001_initial_schema. Run `npm run db:migrate`.');
+        throw new Error(`PostgreSQL schema_migrations missing ${version}. Run \`npm run db:migrate\`.`);
       }
     }
 
@@ -69,13 +73,16 @@ async function initializeAdapter(): Promise<DbAdapter> {
   const sqlitePath = process.env.SQLITE_DEV_PATH || path.join(process.cwd(), 'data', 'dev.sqlite');
   const sqliteAdapter = new DevSqliteAdapter(sqlitePath);
 
-  const sqlPath = path.join(process.cwd(), 'db', 'migrations', '001_sqlite_schema.sql');
-  const sqliteSql = fs.readFileSync(sqlPath, 'utf-8');
-  sqliteAdapter.execRaw(sqliteSql);
-  await sqliteAdapter.execute(
-    `INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING`,
-    ['001_sqlite_schema']
-  );
+  const sqliteMigrations = ['001_sqlite_schema', '002_sqlite_user_addresses'];
+  for (const version of sqliteMigrations) {
+    const sqlPath = path.join(process.cwd(), 'db', 'migrations', `${version}.sql`);
+    const sqliteSql = fs.readFileSync(sqlPath, 'utf-8');
+    sqliteAdapter.execRaw(sqliteSql);
+    await sqliteAdapter.execute(
+      `INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING`,
+      [version]
+    );
+  }
   await seedDatabase(sqliteAdapter);
 
   logEvent('info', 'db.initialized', { backend: 'sqlite_dev', path: sqlitePath });

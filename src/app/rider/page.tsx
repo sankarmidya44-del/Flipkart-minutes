@@ -210,23 +210,48 @@ export default function RiderConsolePage() {
     );
   }
 
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    setUser(null);
+    setOrders([]);
+    setIsAuthOpen(true);
+  };
+
   if (!isRider) {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white p-6 rounded-3xl border border-slate-200 text-center space-y-4 shadow-sm">
           <Lock className="w-10 h-10 text-[#2874F0] mx-auto" />
           <h1 className="text-lg font-black text-slate-900">Rider Delivery Console</h1>
-          <p className="text-xs text-slate-500">
-            Sign in with a <strong>DELIVERY_RIDER</strong> or <strong>ADMIN</strong> account to stream device GPS and complete OTP handovers.
-          </p>
-          <div className="flex justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsAuthOpen(true)}
-              className="bg-[#2874F0] text-white text-xs font-black px-5 py-2.5 rounded-full"
-            >
-              Sign In
-            </button>
+          {user ? (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900">
+              Currently signed in as <strong>{user.name}</strong> ({user.email}) with role{' '}
+              <strong>{user.role}</strong>. Delivery Rider or Admin access is required.
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">
+              Sign in with a <strong>DELIVERY_RIDER</strong> or <strong>ADMIN</strong> account to
+              stream device GPS and complete OTP handovers.
+            </p>
+          )}
+          <div className="flex flex-wrap justify-center gap-2">
+            {user ? (
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="bg-[#2874F0] text-white text-xs font-black px-5 py-2.5 rounded-full"
+              >
+                Sign Out &amp; Switch Account
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsAuthOpen(true)}
+                className="bg-[#2874F0] text-white text-xs font-black px-5 py-2.5 rounded-full"
+              >
+                Sign In
+              </button>
+            )}
             <Link
               href="/"
               className="bg-slate-100 text-slate-700 text-xs font-bold px-5 py-2.5 rounded-full"

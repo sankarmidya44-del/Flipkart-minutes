@@ -1,9 +1,16 @@
 import { getDb } from '@/lib/db';
 import type { DbClient } from '@/lib/db/types';
 import { persistAndPublishEvent } from '@/lib/realtime/event-bus';
-import { generateId, generateNumericOtp, hashOrderOtp, verifyOrderOtpHash } from '@/lib/security/crypto';
+import {
+  generateId,
+  generateNumericOtp,
+  hashOrderOtp,
+  hashPassword,
+  verifyOrderOtpHash,
+} from '@/lib/security/crypto';
 import type { SessionUser, UserRole } from '@/lib/security/auth';
 import type {
+  AdminProduct,
   Category,
   DarkStore,
   NotificationStatusEntry,
@@ -15,6 +22,7 @@ import type {
   PaymentStatus,
   Product,
   RiderFeedHealth,
+  StaffMember,
 } from '@/types';
 import { logEvent } from '@/lib/logger';
 
@@ -222,7 +230,7 @@ export async function getCatalog(categorySlug?: string, searchQuery?: string): P
     conditions.push(`(LOWER(name) LIKE ${pIdx} OR LOWER(description) LIKE ${pIdx})`);
   }
 
-  const prodRows = await db.query<{
+  interface ProductDbRow {
     id: string;
     name: string;
     description: string;
@@ -234,10 +242,13 @@ export async function getCatalog(categorySlug?: string, searchQuery?: string): P
     image_url: string;
     stock_on_hand: number;
     reserved_stock: number;
+    is_active: number | boolean;
     is_fast_selling: number | boolean;
-  }>(
+  }
+
+  const prodRows = await db.query<ProductDbRow>(
     `SELECT id, name, description, price_paise, original_price_paise, discount, unit,
-            category_slug, image_url, stock_on_hand, reserved_stock, is_fast_selling
+            category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling
      FROM products
      WHERE ${conditions.join(' AND ')}
      ORDER BY is_fast_selling DESC, name ASC`,
@@ -253,27 +264,7 @@ export async function getCatalog(categorySlug?: string, searchQuery?: string): P
       icon: c.icon,
       badge: c.badge ?? undefined,
     })),
-    products: prodRows.map((p) => {
-      const available = Math.max(0, Number(p.stock_on_hand) - Number(p.reserved_stock));
-      return {
-        id: p.id,
-        name: p.name,
-        description: p.description,
-        price: Number(p.price_paise) / 100,
-        pricePaise: Number(p.price_paise),
-        originalPrice: Number(p.original_price_paise) / 100,
-        originalPricePaise: Number(p.original_price_paise),
-        discount: p.discount || '',
-        unit: p.unit,
-        categorySlug: p.category_slug,
-        imageUrl: p.image_url,
-        stock: available,
-        stockOnHand: Number(p.stock_on_hand),
-        reservedStock: Number(p.reserved_stock),
-        deliveryTimeMinutes: 5,
-        isFastSelling: Boolean(p.is_fast_selling),
-      };
-    }),
+    products: prodRows.map(mapProductRow),
     darkStore: ds
       ? {
           id: ds.id,
@@ -1284,4 +1275,390 @@ export async function listRidersForOps(): Promise<
   return db.query<{ id: string; name: string; email: string; phone: string | null }>(
     `SELECT id, name, email, phone FROM users WHERE role = 'DELIVERY_RIDER' ORDER BY name ASC`
   );
+}
+
+interface ProductRow {
+  id: string;
+  name: string;
+  description: string;
+  price_paise: number;
+  original_price_paise: number;
+  discount: string | null;
+  unit: string;
+  category_slug: string;
+  image_url: string;
+  stock_on_hand: number;
+  reserved_stock: number;
+  is_active: number | boolean;
+  is_fast_selling: number | boolean;
+}
+
+function mapProductRow(p: ProductRow): AdminProduct {
+  const available = Math.max(0, Number(p.stock_on_hand) - Number(p.reserved_stock));
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    price: Number(p.price_paise) / 100,
+    pricePaise: Number(p.price_paise),
+    originalPrice: Number(p.original_price_paise) / 100,
+    originalPricePaise: Number(p.original_price_paise),
+    discount: p.discount || '',
+    unit: p.unit,
+    categorySlug: p.category_slug,
+    imageUrl: p.image_url,
+    stock: available,
+    stockOnHand: Number(p.stock_on_hand),
+    reservedStock: Number(p.reserved_stock),
+    deliveryTimeMinutes: 5,
+    isFastSelling: Boolean(p.is_fast_selling),
+    isActive: Boolean(p.is_active),
+  };
+}
+
+function computeDiscountLabel(
+  pricePaise: number,
+  originalPricePaise: number,
+  explicitDiscount?: string | null
+): string | null {
+  if (explicitDiscount !== undefined) {
+    return explicitDiscount?.trim() || null;
+  }
+  if (originalPricePaise > pricePaise) {
+    const pct = Math.round(((originalPricePaise - pricePaise) / originalPricePaise) * 100);
+    return pct > 0 ? `${pct}% OFF` : null;
+  }
+  return null;
+}
+
+export async function listAllProductsForAdmin(): Promise<{
+  products: AdminProduct[];
+  categories: Category[];
+}> {
+  const db = await getDb();
+  const [prodRows, catRows] = await Promise.all([
+    db.query<ProductRow>(
+      `SELECT id, name, description, price_paise, original_price_paise, discount, unit,
+              category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling
+       FROM products
+       ORDER BY is_active DESC, is_fast_selling DESC, name ASC`
+    ),
+    db.query<{ id: string; name: string; slug: string; icon: string; badge: string | null }>(
+      `SELECT id, name, slug, icon, badge FROM categories ORDER BY sort_order ASC`
+    ),
+  ]);
+
+  return {
+    products: prodRows.map(mapProductRow),
+    categories: catRows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      icon: c.icon,
+      badge: c.badge ?? undefined,
+    })),
+  };
+}
+
+export async function createAdminProduct(params: {
+  actor: SessionUser;
+  name: string;
+  description: string;
+  priceRupees: number;
+  originalPriceRupees?: number;
+  discount?: string;
+  unit: string;
+  categorySlug: string;
+  imageUrl?: string;
+  stockOnHand: number;
+  isFastSelling?: boolean;
+}): Promise<AdminProduct> {
+  if (params.actor.role !== 'ADMIN') {
+    throw new DomainError('Only ADMIN can create products.', 403, 'FORBIDDEN');
+  }
+
+  const db = await getDb();
+  const productId = generateId('prod');
+  const pricePaise = Math.round(params.priceRupees * 100);
+  const originalPricePaise = Math.max(
+    pricePaise,
+    Math.round((params.originalPriceRupees ?? params.priceRupees) * 100)
+  );
+  const discount = computeDiscountLabel(pricePaise, originalPricePaise, params.discount);
+  const now = new Date().toISOString();
+
+  await db.transaction(async (tx) => {
+    const catRows = await tx.query<{ slug: string }>(
+      `SELECT slug FROM categories WHERE slug = $1`,
+      [params.categorySlug]
+    );
+    if (catRows.length === 0) {
+      throw new DomainError(`Unknown category "${params.categorySlug}".`, 400, 'INVALID_CATEGORY');
+    }
+
+    await tx.execute(
+      `INSERT INTO products (
+        id, name, description, price_paise, original_price_paise, discount, unit,
+        category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling,
+        created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      [
+        productId,
+        params.name,
+        params.description,
+        pricePaise,
+        originalPricePaise,
+        discount,
+        params.unit,
+        params.categorySlug,
+        params.imageUrl || '',
+        params.stockOnHand,
+        0,
+        true,
+        Boolean(params.isFastSelling),
+        now,
+        now,
+      ]
+    );
+
+    await persistAndPublishEvent(tx, {
+      topic: 'catalog:inventory',
+      eventType: 'CATALOG_UPDATED',
+      actorId: params.actor.id,
+      actorRole: params.actor.role,
+      payload: {
+        action: 'CREATED',
+        productId,
+        stockOnHand: params.stockOnHand,
+        reservedStock: 0,
+        availableStock: params.stockOnHand,
+      },
+    });
+  });
+
+  const rows = await db.query<ProductRow>(
+    `SELECT id, name, description, price_paise, original_price_paise, discount, unit,
+            category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling
+     FROM products WHERE id = $1`,
+    [productId]
+  );
+  return mapProductRow(rows[0]);
+}
+
+export async function updateAdminProduct(params: {
+  actor: SessionUser;
+  productId: string;
+  patch: {
+    name?: string;
+    description?: string;
+    priceRupees?: number;
+    originalPriceRupees?: number;
+    discount?: string | null;
+    unit?: string;
+    categorySlug?: string;
+    imageUrl?: string;
+    stockOnHand?: number;
+    restockDelta?: number;
+    isActive?: boolean;
+    isFastSelling?: boolean;
+  };
+}): Promise<AdminProduct> {
+  const { actor, productId, patch } = params;
+  const isMetadataEdit =
+    patch.name !== undefined ||
+    patch.description !== undefined ||
+    patch.priceRupees !== undefined ||
+    patch.originalPriceRupees !== undefined ||
+    patch.discount !== undefined ||
+    patch.unit !== undefined ||
+    patch.categorySlug !== undefined ||
+    patch.imageUrl !== undefined ||
+    patch.isActive !== undefined ||
+    patch.isFastSelling !== undefined;
+
+  if (actor.role !== 'ADMIN' && (actor.role !== 'DARK_STORE_PICKER' || isMetadataEdit)) {
+    throw new DomainError(
+      actor.role === 'DARK_STORE_PICKER'
+        ? 'Only ADMIN can edit pricing, metadata, or visibility; pickers can only adjust stock.'
+        : 'Forbidden.',
+      403,
+      'FORBIDDEN'
+    );
+  }
+
+  const db = await getDb();
+  const now = new Date().toISOString();
+
+  await db.transaction(async (tx) => {
+    const rows = await tx.query<ProductRow>(
+      `SELECT id, name, description, price_paise, original_price_paise, discount, unit,
+              category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling
+       FROM products WHERE id = $1 ${tx.forUpdate()}`,
+      [productId]
+    );
+    if (rows.length === 0) {
+      throw new DomainError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
+    }
+    const cur = rows[0];
+
+    if (patch.categorySlug !== undefined && patch.categorySlug !== cur.category_slug) {
+      const cats = await tx.query<{ slug: string }>(
+        `SELECT slug FROM categories WHERE slug = $1`,
+        [patch.categorySlug]
+      );
+      if (cats.length === 0) {
+        throw new DomainError(`Unknown category "${patch.categorySlug}".`, 400, 'INVALID_CATEGORY');
+      }
+    }
+
+    const reserved = Number(cur.reserved_stock);
+    let nextStockOnHand = Number(cur.stock_on_hand);
+    if (patch.stockOnHand !== undefined) {
+      nextStockOnHand = patch.stockOnHand;
+    } else if (patch.restockDelta !== undefined) {
+      nextStockOnHand = Math.max(0, nextStockOnHand + patch.restockDelta);
+    }
+
+    if (nextStockOnHand < reserved) {
+      throw new DomainError(
+        `Cannot reduce stock on hand (${nextStockOnHand}) below active reserved stock (${reserved}).`,
+        409,
+        'STOCK_BELOW_RESERVED'
+      );
+    }
+
+    const nextPricePaise =
+      patch.priceRupees !== undefined ? Math.round(patch.priceRupees * 100) : Number(cur.price_paise);
+    const nextOriginalPricePaise =
+      patch.originalPriceRupees !== undefined
+        ? Math.max(nextPricePaise, Math.round(patch.originalPriceRupees * 100))
+        : Math.max(nextPricePaise, Number(cur.original_price_paise));
+    const nextDiscount = computeDiscountLabel(
+      nextPricePaise,
+      nextOriginalPricePaise,
+      patch.discount !== undefined ? patch.discount : cur.discount
+    );
+    const nextIsActive = patch.isActive !== undefined ? patch.isActive : Boolean(cur.is_active);
+    const nextFastSelling =
+      patch.isFastSelling !== undefined ? patch.isFastSelling : Boolean(cur.is_fast_selling);
+
+    await tx.execute(
+      `UPDATE products
+       SET name = $1, description = $2, price_paise = $3, original_price_paise = $4,
+           discount = $5, unit = $6, category_slug = $7, image_url = $8,
+           stock_on_hand = $9, is_active = $10, is_fast_selling = $11, updated_at = $12
+       WHERE id = $13`,
+      [
+        patch.name ?? cur.name,
+        patch.description ?? cur.description,
+        nextPricePaise,
+        nextOriginalPricePaise,
+        nextDiscount,
+        patch.unit ?? cur.unit,
+        patch.categorySlug ?? cur.category_slug,
+        patch.imageUrl !== undefined ? patch.imageUrl : cur.image_url,
+        nextStockOnHand,
+        nextIsActive,
+        nextFastSelling,
+        now,
+        productId,
+      ]
+    );
+
+    const available = Math.max(0, nextStockOnHand - reserved);
+    await persistAndPublishEvent(tx, {
+      topic: 'catalog:inventory',
+      eventType: isMetadataEdit ? 'CATALOG_UPDATED' : 'INVENTORY_UPDATED',
+      actorId: actor.id,
+      actorRole: actor.role,
+      payload: {
+        action: 'UPDATED',
+        productId,
+        stockOnHand: nextStockOnHand,
+        reservedStock: reserved,
+        availableStock: available,
+        pricePaise: nextPricePaise,
+        isActive: nextIsActive,
+      },
+    });
+  });
+
+  const updated = await db.query<ProductRow>(
+    `SELECT id, name, description, price_paise, original_price_paise, discount, unit,
+            category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling
+     FROM products WHERE id = $1`,
+    [productId]
+  );
+  return mapProductRow(updated[0]);
+}
+
+export async function listStaffForAdmin(): Promise<StaffMember[]> {
+  const db = await getDb();
+  const rows = await db.query<{
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    role: UserRole;
+    created_at: string;
+  }>(
+    `SELECT id, name, email, phone, role, created_at
+     FROM users
+     WHERE role IN ('ADMIN', 'DARK_STORE_PICKER', 'DELIVERY_RIDER')
+     ORDER BY role ASC, name ASC`
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    phone: r.phone,
+    role: r.role,
+    createdAt: String(r.created_at),
+  }));
+}
+
+export async function createStaffAccount(params: {
+  actor: SessionUser;
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+  role: 'DELIVERY_RIDER' | 'DARK_STORE_PICKER' | 'ADMIN';
+}): Promise<StaffMember> {
+  if (params.actor.role !== 'ADMIN') {
+    throw new DomainError('Only ADMIN can create staff accounts.', 403, 'FORBIDDEN');
+  }
+
+  const db = await getDb();
+  const existing = await db.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [
+    params.email,
+  ]);
+  if (existing.length > 0) {
+    throw new DomainError('An account with this email already exists.', 409, 'EMAIL_EXISTS');
+  }
+
+  const id = generateId('user');
+  const now = new Date().toISOString();
+  const passwordHash = hashPassword(params.password);
+
+  await db.execute(
+    `INSERT INTO users (id, name, email, phone, password_hash, role, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [id, params.name, params.email, params.phone || null, passwordHash, params.role, now, now]
+  );
+
+  logEvent('info', 'admin.staff_created', {
+    actorId: params.actor.id,
+    createdUserId: id,
+    role: params.role,
+  });
+
+  return {
+    id,
+    name: params.name,
+    email: params.email,
+    phone: params.phone || null,
+    role: params.role,
+    createdAt: now,
+  };
 }

@@ -35,6 +35,25 @@ export interface Product {
   isFastSelling?: boolean;
 }
 
+export interface AdminProduct extends Product {
+  isActive: boolean;
+}
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface SavedAddress extends DeliveryAddress {
+  id: string;
+  isDefault: boolean;
+  createdAt: string;
+}
+
 export interface DarkStore {
   id: string;
   name: string;
