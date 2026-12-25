@@ -286,7 +286,7 @@ export default function HomePage() {
                 </h2>
               </div>
               <span className="text-[11px] font-bold text-slate-500">
-                140+ distinct products across 14 departments
+                290+ unique products across 14 departments
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">

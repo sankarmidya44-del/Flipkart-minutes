@@ -101,6 +101,10 @@ export const AdminCreateProductSchema = z.object({
   isFastSelling: z.boolean().optional().default(false),
 });
 
+export const AdminBulkImportProductsSchema = z.object({
+  items: z.array(AdminCreateProductSchema).min(1).max(500),
+});
+
 export const AdminUpdateProductSchema = z
   .object({
     name: z.string().min(2).max(120).trim().optional(),

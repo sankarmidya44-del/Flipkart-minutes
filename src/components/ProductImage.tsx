@@ -2,11 +2,11 @@
 
 import React, { useState } from 'react';
 
-const FALLBACK_SVG =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" rx="24" fill="#f1f5f9"/><text x="50%" y="48%" dominant-baseline="middle" text-anchor="middle" font-size="56">🛒</text><text x="50%" y="72%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#64748b">Grocery Item</text></svg>`
-  );
+function buildProductFallbackSvg(label: string): string {
+  const safe = label.replace(/[<>&"']/g, '').trim().slice(0, 22) || 'Store Item';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#eff6ff"/><stop offset="100%" stop-color="#fef9c3"/></linearGradient></defs><rect width="240" height="240" rx="24" fill="url(#g)"/><text x="50%" y="44%" dominant-baseline="middle" text-anchor="middle" font-size="48">🛍️</text><text x="50%" y="70%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="800" fill="#1e293b">${safe}</text></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
 
 interface ProductImageProps {
   src: string;
@@ -25,7 +25,7 @@ export default function ProductImage({
 
   return (
     <img
-      src={failed || !src ? FALLBACK_SVG : src}
+      src={failed || !src ? buildProductFallbackSvg(alt) : src}
       alt={alt}
       className={className}
       loading={loading}
@@ -35,4 +35,3 @@ export default function ProductImage({
     />
   );
 }
-

@@ -39,6 +39,7 @@ import {
   GET as adminProductsGetRoute,
   POST as adminProductsPostRoute,
 } from '../src/app/api/admin/products/route';
+import { POST as adminBulkImportRoute } from '../src/app/api/admin/products/import/route';
 import { PATCH as adminProductPatchRoute } from '../src/app/api/admin/products/[id]/route';
 import { POST as adminStaffPostRoute } from '../src/app/api/admin/riders/route';
 import {
@@ -588,7 +589,7 @@ test('7. Unconfigured payment providers fail fast without reserving stock and ca
   assert.equal(uniqueNames.size, catalog.products.length, 'Every catalog product name must be unique');
   for (const cat of nonAllCategories) {
     const count = catalog.products.filter((p) => p.categorySlug === cat.slug).length;
-    assert.ok(count >= 8, `Expected at least 8 unique products in ${cat.slug}, got ${count}`);
+    assert.ok(count >= 19, `Expected at least 19 unique products in ${cat.slug}, got ${count}`);
   }
 });
 
@@ -758,4 +759,62 @@ test('9. Saved customer addresses CRUD and authenticated password change', async
     })
   );
   assert.equal(goodPwd.status, 200);
+});
+
+test('10. Admin bulk product import requires ADMIN and skips duplicate product names', async () => {
+  const pickerToken = createSessionToken(picker);
+  const adminToken = createSessionToken(admin);
+
+  const denied = await adminBulkImportRoute(
+    new NextRequest('http://localhost:3000/api/admin/products/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pickerToken}` },
+      body: JSON.stringify({
+        items: [
+          {
+            name: 'Bulk Denied Item',
+            description: 'Should fail for picker role',
+            priceRupees: 99,
+            unit: '100 g',
+            categorySlug: 'munchies',
+            stockOnHand: 10,
+          },
+        ],
+      }),
+    })
+  );
+  assert.equal(denied.status, 403);
+
+  const imported = await adminBulkImportRoute(
+    new NextRequest('http://localhost:3000/api/admin/products/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        items: [
+          {
+            name: 'Amul Taaza Homogenised Toned Milk', // Existing name must be skipped
+            description: 'Duplicate check',
+            priceRupees: 27,
+            unit: '500 ml',
+            categorySlug: 'dairy-bread-eggs',
+            stockOnHand: 50,
+          },
+          {
+            name: 'Bulk Imported Silk Dupatta Set',
+            description: 'Unique imported fashion item',
+            priceRupees: 899,
+            originalPriceRupees: 1599,
+            unit: 'Free Size',
+            categorySlug: 'dresses-fashion',
+            stockOnHand: 25,
+            isFastSelling: true,
+          },
+        ],
+      }),
+    })
+  );
+  assert.equal(imported.status, 201);
+  const body = await imported.json();
+  assert.equal(body.importedCount, 1);
+  assert.equal(body.skippedDuplicates, 1);
 });

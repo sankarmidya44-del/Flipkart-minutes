@@ -15,6 +15,7 @@ import {
   Plus,
   LogOut,
   CheckCircle2,
+  Upload,
 } from 'lucide-react';
 import { AdminProduct, AuthUser, Category, OrderStatus, OrderView, StaffMember } from '@/types';
 import { useEventStream } from '@/hooks/useEventStream';
@@ -61,8 +62,11 @@ export default function AdminDashboardPage() {
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [catalogCategory, setCatalogCategory] = useState<string>('ALL');
 
-  // New Product form state
+  // New Product & Bulk Import state
   const [showNewProduct, setShowNewProduct] = useState(false);
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [bulkRawText, setBulkRawText] = useState('');
+  const [importingBulk, setImportingBulk] = useState(false);
   const [newProdName, setNewProdName] = useState('');
   const [newProdDesc, setNewProdDesc] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('');
@@ -249,6 +253,113 @@ export default function AdminDashboardPage() {
       void loadAll();
     } finally {
       setSavingProduct(false);
+    }
+  };
+
+  const parseCsvLine = (line: string): string[] => {
+    const out: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  };
+
+  const handleBulkFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setBulkRawText(text);
+  };
+
+  const handleDownloadSampleCsv = () => {
+    const sample = [
+      'name,description,priceRupees,originalPriceRupees,unit,categorySlug,stockOnHand,imageUrl,isFastSelling',
+      'Kesar Badam Thandai Mix,Traditional saffron almond milk drink mix,195,240,200 g,drinks,50,,false',
+      'Men Classic Oxford Formal Shirt,Sky blue wrinkle-free cotton formal shirt,799,1599,Formal Shirt • L,mens-boys-fashion,25,,true',
+    ].join('\n');
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'flipkart-minutes-catalog-sample.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleBulkImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const raw = bulkRawText.trim();
+    if (!raw) {
+      setErrorMsg('Paste CSV/JSON product rows or upload a file first.');
+      return;
+    }
+
+    let items: Array<Record<string, unknown>> = [];
+    try {
+      if (raw.startsWith('[') || raw.startsWith('{')) {
+        const parsed = JSON.parse(raw);
+        items = Array.isArray(parsed) ? parsed : parsed.items || [];
+      } else {
+        const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0);
+        const startIdx = lines[0]?.toLowerCase().includes('categoryslug') ? 1 : 0;
+        items = lines.slice(startIdx).map((line) => {
+          const cols = parseCsvLine(line);
+          return {
+            name: cols[0] || '',
+            description: cols[1] || cols[0] || 'Fresh store item',
+            priceRupees: Number(cols[2]),
+            originalPriceRupees: cols[3] ? Number(cols[3]) : undefined,
+            unit: cols[4] || '1 Unit',
+            categorySlug: cols[5] || 'dairy-bread-eggs',
+            stockOnHand: cols[6] ? Number.parseInt(cols[6], 10) : 25,
+            imageUrl: cols[7] || '',
+            isFastSelling: cols[8]?.toLowerCase() === 'true',
+          };
+        });
+      }
+    } catch {
+      setErrorMsg('Could not parse CSV or JSON. Check formatting and try again.');
+      return;
+    }
+
+    setImportingBulk(true);
+    try {
+      const res = await fetch('/api/admin/products/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Bulk import failed.');
+        return;
+      }
+      setSuccessMsg(
+        `Imported ${data.importedCount} new product(s) (${data.skippedDuplicates} duplicate name(s) skipped).`
+      );
+      setBulkRawText('');
+      setShowBulkImport(false);
+      void loadAll();
+    } finally {
+      setImportingBulk(false);
     }
   };
 
@@ -622,16 +733,87 @@ export default function AdminDashboardPage() {
                 </p>
               </div>
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setShowNewProduct((v) => !v)}
-                  className="bg-[#2874F0] hover:bg-blue-700 text-white text-xs font-black px-4 py-2.5 rounded-xl flex items-center gap-1.5"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{showNewProduct ? 'Close Form' : 'Add Product'}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBulkImport((v) => !v);
+                      setShowNewProduct(false);
+                    }}
+                    className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-black px-4 py-2.5 rounded-xl flex items-center gap-1.5"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>{showBulkImport ? 'Close Bulk Import' : 'Bulk CSV / JSON Import'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNewProduct((v) => !v);
+                      setShowBulkImport(false);
+                    }}
+                    className="bg-[#2874F0] hover:bg-blue-700 text-white text-xs font-black px-4 py-2.5 rounded-xl flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{showNewProduct ? 'Close Form' : 'Add Product'}</span>
+                  </button>
+                </div>
               )}
             </div>
+
+            {isAdmin && showBulkImport && (
+              <form
+                onSubmit={handleBulkImportSubmit}
+                className="bg-white p-5 rounded-3xl border border-slate-200 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-black text-slate-900 uppercase tracking-wide">
+                      Bulk Import Products (CSV or JSON Array — up to 500 per batch)
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      CSV columns:{' '}
+                      <code>
+                        name,description,priceRupees,originalPriceRupees,unit,categorySlug,stockOnHand,imageUrl,isFastSelling
+                      </code>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleDownloadSampleCsv}
+                      className="text-xs font-bold text-[#2874F0] bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg"
+                    >
+                      Download Sample CSV
+                    </button>
+                    <label className="text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg cursor-pointer">
+                      <span>Upload CSV / JSON</span>
+                      <input
+                        type="file"
+                        accept=".csv,.json,text/csv,application/json"
+                        onChange={(e) => void handleBulkFileUpload(e)}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+                <textarea
+                  rows={5}
+                  value={bulkRawText}
+                  onChange={(e) => setBulkRawText(e.target.value)}
+                  placeholder="Paste CSV rows or JSON array of products here..."
+                  className="w-full text-xs font-mono p-3 rounded-xl border border-slate-200"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={importingBulk}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-5 py-2.5 rounded-xl disabled:opacity-50"
+                  >
+                    {importingBulk ? 'Importing...' : 'Import Products to Live Store'}
+                  </button>
+                </div>
+              </form>
+            )}
 
             {isAdmin && showNewProduct && (
               <form

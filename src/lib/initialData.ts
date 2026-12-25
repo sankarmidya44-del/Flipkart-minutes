@@ -1,4 +1,5 @@
 import type { Category, DarkStore, Product } from '@/types';
+import { EXTRA_DISTINCT_PRODUCTS } from './extraCatalog';
 
 export const INITIAL_DARK_STORE: DarkStore = {
   id: 'ds-blr-koramangala',
@@ -110,7 +111,7 @@ export const INITIAL_PRODUCTS: Array<
     discount: '10% OFF',
     unit: '400 g',
     categorySlug: 'dairy-bread-eggs',
-    imageUrl: 'https://images.unsplash.com/photo-1571212515416-fca88a684523?auto=format&fit=crop&w=500&q=80',
+    imageUrl: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=500&q=80',
     stock: 110,
     deliveryTimeMinutes: 5,
   },
@@ -205,7 +206,7 @@ export const INITIAL_PRODUCTS: Array<
     discount: '9% OFF',
     unit: '82.5 g',
     categorySlug: 'munchies',
-    imageUrl: 'https://images.unsplash.com/photo-1518013034458-30b0ee243591?auto=format&fit=crop&w=400&q=80',
+    imageUrl: 'https://images.unsplash.com/photo-1613919113640-25732ec5e61f?auto=format&fit=crop&w=500&q=80',
     stock: 45,
     deliveryTimeMinutes: 5,
   },
@@ -726,7 +727,7 @@ export const INITIAL_PRODUCTS: Array<
     discount: '13% OFF',
     unit: '475 g Box',
     categorySlug: 'instant-food',
-    imageUrl: 'https://images.unsplash.com/photo-1521483471567-4cbb01b7a336?auto=format&fit=crop&w=500&q=80',
+    imageUrl: 'https://images.unsplash.com/photo-1517673400267-0251440c45dc?auto=format&fit=crop&w=500&q=80',
     stock: 100,
     deliveryTimeMinutes: 5,
   },
@@ -954,7 +955,7 @@ export const INITIAL_PRODUCTS: Array<
     discount: '14% OFF',
     unit: '1 kg Tin',
     categorySlug: 'ice-creams',
-    imageUrl: 'https://images.unsplash.com/photo-1666190094762-231215b09332?auto=format&fit=crop&w=500&q=80',
+    imageUrl: 'https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=500&q=80',
     stock: 100,
     deliveryTimeMinutes: 5,
   },
@@ -1212,7 +1213,7 @@ export const INITIAL_PRODUCTS: Array<
     discount: '50% OFF',
     unit: '5.5m Saree + Blouse',
     categorySlug: 'dresses-fashion',
-    imageUrl: 'https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=500&q=80',
+    imageUrl: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=500&q=80',
     stock: 15,
     deliveryTimeMinutes: 7,
   },
@@ -1278,7 +1279,7 @@ export const INITIAL_PRODUCTS: Array<
     discount: '53% OFF',
     unit: '5.5m Saree + Blouse',
     categorySlug: 'dresses-fashion',
-    imageUrl: 'https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=500&q=80',
+    imageUrl: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=500&q=80',
     stock: 100,
     deliveryTimeMinutes: 7,
   },
@@ -1655,7 +1656,7 @@ export const INITIAL_PRODUCTS: Array<
     discount: '20% OFF',
     unit: '100 ml',
     categorySlug: 'facewash-skincare',
-    imageUrl: 'https://images.unsplash.com/photo-1570194065650-d99fb4b38b15?auto=format&fit=crop&w=500&q=80',
+    imageUrl: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=500&q=80',
     stock: 105,
     deliveryTimeMinutes: 5,
   },
@@ -1940,5 +1941,6 @@ export const INITIAL_PRODUCTS: Array<
     stock: 110,
     deliveryTimeMinutes: 5,
   },
+  ...EXTRA_DISTINCT_PRODUCTS,
 ];
 

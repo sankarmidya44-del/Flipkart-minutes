@@ -1662,3 +1662,109 @@ export async function createStaffAccount(params: {
     createdAt: now,
   };
 }
+
+export async function bulkImportAdminProducts(params: {
+  actor: SessionUser;
+  items: Array<{
+    name: string;
+    description: string;
+    priceRupees: number;
+    originalPriceRupees?: number;
+    discount?: string;
+    unit: string;
+    categorySlug: string;
+    imageUrl?: string;
+    stockOnHand: number;
+    isFastSelling?: boolean;
+  }>;
+}): Promise<{ importedCount: number; skippedDuplicates: number }> {
+  if (params.actor.role !== 'ADMIN') {
+    throw new DomainError('Only ADMIN can bulk import products.', 403, 'FORBIDDEN');
+  }
+
+  const db = await getDb();
+  const now = new Date().toISOString();
+  let importedCount = 0;
+  let skippedDuplicates = 0;
+
+  await db.transaction(async (tx) => {
+    const [catRows, existingRows] = await Promise.all([
+      tx.query<{ slug: string }>(`SELECT slug FROM categories`),
+      tx.query<{ name: string }>(`SELECT LOWER(name) AS name FROM products`),
+    ]);
+    const validSlugs = new Set(catRows.map((c) => c.slug));
+    const existingNames = new Set(existingRows.map((r) => String(r.name).toLowerCase()));
+
+    for (const item of params.items) {
+      if (!validSlugs.has(item.categorySlug)) {
+        throw new DomainError(
+          `Unknown category "${item.categorySlug}" for "${item.name}".`,
+          400,
+          'INVALID_CATEGORY'
+        );
+      }
+
+      const key = item.name.trim().toLowerCase();
+      if (existingNames.has(key)) {
+        skippedDuplicates++;
+        continue;
+      }
+      existingNames.add(key);
+
+      const productId = generateId('prod');
+      const pricePaise = Math.round(item.priceRupees * 100);
+      const originalPricePaise = Math.max(
+        pricePaise,
+        Math.round((item.originalPriceRupees ?? item.priceRupees) * 100)
+      );
+      const discount = computeDiscountLabel(pricePaise, originalPricePaise, item.discount);
+
+      await tx.execute(
+        `INSERT INTO products (
+          id, name, description, price_paise, original_price_paise, discount, unit,
+          category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling,
+          created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+        [
+          productId,
+          item.name,
+          item.description,
+          pricePaise,
+          originalPricePaise,
+          discount,
+          item.unit,
+          item.categorySlug,
+          item.imageUrl || '',
+          item.stockOnHand,
+          0,
+          true,
+          Boolean(item.isFastSelling),
+          now,
+          now,
+        ]
+      );
+      importedCount++;
+    }
+
+    if (importedCount > 0) {
+      await persistAndPublishEvent(tx, {
+        topic: 'catalog:inventory',
+        eventType: 'CATALOG_UPDATED',
+        actorId: params.actor.id,
+        actorRole: params.actor.role,
+        payload: {
+          action: 'BULK_IMPORTED',
+          importedCount,
+        },
+      });
+    }
+  });
+
+  logEvent('info', 'admin.products_bulk_imported', {
+    actorId: params.actor.id,
+    importedCount,
+    skippedDuplicates,
+  });
+
+  return { importedCount, skippedDuplicates };
+}
