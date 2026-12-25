@@ -584,7 +584,7 @@ test('7. Unconfigured payment providers fail fast without reserving stock and ca
   const catalog = await getCatalog();
   assert.ok(catalog.latestEventSeq > 0);
   const nonAllCategories = catalog.categories.filter((c) => c.slug !== 'all');
-  assert.equal(nonAllCategories.length, 14);
+  assert.equal(nonAllCategories.length, 15);
   const uniqueNames = new Set(catalog.products.map((p) => p.name));
   assert.equal(uniqueNames.size, catalog.products.length, 'Every catalog product name must be unique');
   for (const cat of nonAllCategories) {

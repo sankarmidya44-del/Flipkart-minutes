@@ -46,6 +46,7 @@ export default function HomePage() {
     | 'foodJuices'
     | 'lifestyle'
     | 'beauty'
+    | 'sports'
     | 'electronics'
     | 'fastSelling'
   >('all');
@@ -227,6 +228,7 @@ export default function HomePage() {
         matchesPrice = ['facewash-skincare', 'makeup-beauty', 'scent-perfumes'].includes(
           p.categorySlug
         );
+      if (priceFilter === 'sports') matchesPrice = p.categorySlug === 'sports-fitness';
       if (priceFilter === 'electronics') matchesPrice = p.categorySlug === 'electronics';
       if (priceFilter === 'fastSelling') matchesPrice = Boolean(p.isFastSelling);
 
@@ -286,10 +288,10 @@ export default function HomePage() {
                 </h2>
               </div>
               <span className="text-[11px] font-bold text-slate-500">
-                290+ unique products across 14 departments
+                315+ unique products across 15 departments
               </span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {categories.map((cat) => {
                 const count =
                   cat.slug === 'all'
@@ -305,6 +307,7 @@ export default function HomePage() {
                   'facewash-skincare',
                   'makeup-beauty',
                   'scent-perfumes',
+                  'sports-fitness',
                 ].includes(cat.slug);
                 return (
                   <button
@@ -425,6 +428,7 @@ export default function HomePage() {
             </span>
             {[
               { id: 'all', label: 'All Items' },
+              { id: 'sports', label: 'Sports & Jerseys' },
               { id: 'foodJuices', label: 'Biryani & Juices' },
               { id: 'lifestyle', label: 'Dresses & Shoes' },
               { id: 'beauty', label: 'Facewash, Makeup & Scent' },

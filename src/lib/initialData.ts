@@ -28,6 +28,7 @@ export const INITIAL_CATEGORIES: Category[] = [
   { id: 'cat-facewash', name: 'Facewash & Skincare', slug: 'facewash-skincare', icon: '🧴', badge: 'Glow' },
   { id: 'cat-makeup', name: 'Makeup & Cosmetics', slug: 'makeup-beauty', icon: '💄', badge: 'Glam' },
   { id: 'cat-scent', name: 'Scent, Perfumes & Deo', slug: 'scent-perfumes', icon: '🌸', badge: 'Fresh' },
+  { id: 'cat-sports', name: 'Sports, Jerseys & Fitness', slug: 'sports-fitness', icon: '⚽', badge: 'Pro' },
 ];
 
 export const INITIAL_PRODUCTS: Array<
