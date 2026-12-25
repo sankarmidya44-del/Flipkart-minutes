@@ -582,6 +582,12 @@ test('7. Unconfigured payment providers fail fast without reserving stock and ca
 
   const catalog = await getCatalog();
   assert.ok(catalog.latestEventSeq > 0);
+  const nonAllCategories = catalog.categories.filter((c) => c.slug !== 'all');
+  assert.equal(nonAllCategories.length, 14);
+  for (const cat of nonAllCategories) {
+    const count = catalog.products.filter((p) => p.categorySlug === cat.slug).length;
+    assert.equal(count, 100, `Expected 100 products in ${cat.slug}, got ${count}`);
+  }
 });
 
 test('8. Admin catalog CRUD, picker restock-only permissions, and staff creation', async () => {

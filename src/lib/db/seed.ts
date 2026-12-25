@@ -37,26 +37,20 @@ export async function seedDatabase(db: DbAdapter): Promise<void> {
       );
     }
 
-    // 3. Seed Products (stored in integer paise)
-    for (const prod of INITIAL_PRODUCTS) {
-      await tx.execute(
-        `INSERT INTO products (
-          id, name, description, price_paise, original_price_paise, discount, unit,
-          category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling,
-          created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-        ON CONFLICT (id) DO UPDATE SET
-          name = EXCLUDED.name,
-          description = EXCLUDED.description,
-          price_paise = EXCLUDED.price_paise,
-          original_price_paise = EXCLUDED.original_price_paise,
-          discount = EXCLUDED.discount,
-          unit = EXCLUDED.unit,
-          category_slug = EXCLUDED.category_slug,
-          image_url = EXCLUDED.image_url,
-          is_fast_selling = EXCLUDED.is_fast_selling,
-          updated_at = EXCLUDED.updated_at`,
-        [
+    // 3. Seed Products in 50-row batches (fast on both SQLite and PostgreSQL)
+    const BATCH_SIZE = 50;
+    const COLS_PER_ROW = 15;
+    for (let i = 0; i < INITIAL_PRODUCTS.length; i += BATCH_SIZE) {
+      const batch = INITIAL_PRODUCTS.slice(i, i + BATCH_SIZE);
+      const placeholders: string[] = [];
+      const values: unknown[] = [];
+
+      batch.forEach((prod, idx) => {
+        const offset = idx * COLS_PER_ROW;
+        placeholders.push(
+          `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15})`
+        );
+        values.push(
           prod.id,
           prod.name,
           prod.description,
@@ -71,8 +65,28 @@ export async function seedDatabase(db: DbAdapter): Promise<void> {
           true,
           Boolean(prod.isFastSelling),
           now,
-          now,
-        ]
+          now
+        );
+      });
+
+      await tx.execute(
+        `INSERT INTO products (
+          id, name, description, price_paise, original_price_paise, discount, unit,
+          category_slug, image_url, stock_on_hand, reserved_stock, is_active, is_fast_selling,
+          created_at, updated_at
+        ) VALUES ${placeholders.join(', ')}
+        ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name,
+          description = EXCLUDED.description,
+          price_paise = EXCLUDED.price_paise,
+          original_price_paise = EXCLUDED.original_price_paise,
+          discount = EXCLUDED.discount,
+          unit = EXCLUDED.unit,
+          category_slug = EXCLUDED.category_slug,
+          image_url = EXCLUDED.image_url,
+          is_fast_selling = EXCLUDED.is_fast_selling,
+          updated_at = EXCLUDED.updated_at`,
+        values
       );
     }
 

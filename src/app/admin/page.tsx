@@ -58,6 +58,8 @@ export default function AdminDashboardPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [catalogSearch, setCatalogSearch] = useState<string>('');
+  const [catalogCategory, setCatalogCategory] = useState<string>('ALL');
 
   // New Product form state
   const [showNewProduct, setShowNewProduct] = useState(false);
@@ -729,8 +731,42 @@ export default function AdminDashboardPage() {
               </form>
             )}
 
+            <div className="bg-white p-3 rounded-2xl border border-slate-200 flex flex-wrap items-center gap-3">
+              <input
+                type="text"
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder="Search products by name or ID..."
+                className="flex-1 min-w-[200px] text-xs px-3 py-2 rounded-xl border border-slate-200"
+              />
+              <select
+                value={catalogCategory}
+                onChange={(e) => setCatalogCategory(e.target.value)}
+                className="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
+              >
+                <option value="ALL">All Categories ({adminProducts.length})</option>
+                {categories.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.icon} {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="bg-white rounded-3xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-              {adminProducts.map((prod) => {
+              {adminProducts
+                .filter((prod) => {
+                  const matchCat =
+                    catalogCategory === 'ALL' || prod.categorySlug === catalogCategory;
+                  const q = catalogSearch.trim().toLowerCase();
+                  const matchSearch =
+                    q === '' ||
+                    prod.name.toLowerCase().includes(q) ||
+                    prod.id.toLowerCase().includes(q);
+                  return matchCat && matchSearch;
+                })
+                .slice(0, 60)
+                .map((prod) => {
                 const draftPrice = priceDrafts[prod.id] ?? String(prod.price);
                 return (
                   <div

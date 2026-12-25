@@ -40,9 +40,17 @@ export default function HomePage() {
   });
 
   const [priceFilter, setPriceFilter] = useState<
-    'all' | 'under99' | 'under999' | 'foodJuices' | 'lifestyle' | 'electronics' | 'fastSelling'
+    | 'all'
+    | 'under99'
+    | 'under999'
+    | 'foodJuices'
+    | 'lifestyle'
+    | 'beauty'
+    | 'electronics'
+    | 'fastSelling'
   >('all');
   const [sortBy, setSortBy] = useState<'recommended' | 'priceLow' | 'priceHigh'>('recommended');
+  const [visibleCount, setVisibleCount] = useState<number>(40);
 
   const loadSession = useCallback(async () => {
     try {
@@ -215,6 +223,10 @@ export default function HomePage() {
         matchesPrice = ['dresses-fashion', 'mens-boys-fashion', 'shoes-footwear'].includes(
           p.categorySlug
         );
+      if (priceFilter === 'beauty')
+        matchesPrice = ['facewash-skincare', 'makeup-beauty', 'scent-perfumes'].includes(
+          p.categorySlug
+        );
       if (priceFilter === 'electronics') matchesPrice = p.categorySlug === 'electronics';
       if (priceFilter === 'fastSelling') matchesPrice = Boolean(p.isFastSelling);
 
@@ -274,10 +286,10 @@ export default function HomePage() {
                 </h2>
               </div>
               <span className="text-[11px] font-bold text-slate-500">
-                Biryani, Juices, Fashion, Shoes &amp; Tech
+                100+ items in every department
               </span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               {categories.map((cat) => {
                 const count =
                   cat.slug === 'all'
@@ -290,12 +302,18 @@ export default function HomePage() {
                   'mens-boys-fashion',
                   'shoes-footwear',
                   'electronics',
+                  'facewash-skincare',
+                  'makeup-beauty',
+                  'scent-perfumes',
                 ].includes(cat.slug);
                 return (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setActiveCategory(cat.slug)}
+                    onClick={() => {
+                      setActiveCategory(cat.slug);
+                      setVisibleCount(40);
+                    }}
                     className={`rounded-2xl p-3 text-left transition shadow-2xs hover:shadow-md group flex items-center gap-2.5 border ${
                       isHighlight
                         ? 'bg-gradient-to-br from-blue-50/90 via-white to-amber-50/60 border-blue-200/80 hover:border-[#2874F0]'
@@ -409,6 +427,7 @@ export default function HomePage() {
               { id: 'all', label: 'All Items' },
               { id: 'foodJuices', label: 'Biryani & Juices' },
               { id: 'lifestyle', label: 'Dresses & Shoes' },
+              { id: 'beauty', label: 'Facewash, Makeup & Scent' },
               { id: 'electronics', label: 'Electronics' },
               { id: 'under99', label: 'Under ₹99' },
               { id: 'under999', label: 'Under ₹999' },
@@ -417,7 +436,10 @@ export default function HomePage() {
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setPriceFilter(f.id as typeof priceFilter)}
+                onClick={() => {
+                  setPriceFilter(f.id as typeof priceFilter);
+                  setVisibleCount(40);
+                }}
                 className={`text-xs font-black px-3 py-1.5 rounded-xl border transition ${
                   priceFilter === f.id
                     ? 'bg-[#2874F0] text-white border-[#2874F0]'
@@ -545,21 +567,43 @@ export default function HomePage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-              {filteredProducts.map((product) => {
-                const inCart = cart.find((i) => i.productId === product.id)?.quantity || 0;
-                return (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    quantityInCart={inCart}
-                    onAddToCart={handleAddToCart}
-                    onUpdateQuantity={handleUpdateQuantity}
-                    onSelect={setSelectedDetailProduct}
-                  />
-                );
-              })}
-            </div>
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                {filteredProducts.slice(0, visibleCount).map((product) => {
+                  const inCart = cart.find((i) => i.productId === product.id)?.quantity || 0;
+                  return (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      quantityInCart={inCart}
+                      onAddToCart={handleAddToCart}
+                      onUpdateQuantity={handleUpdateQuantity}
+                      onSelect={setSelectedDetailProduct}
+                    />
+                  );
+                })}
+              </div>
+
+              {filteredProducts.length > visibleCount && (
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + 40)}
+                    className="bg-[#2874F0] hover:bg-blue-700 text-white text-xs font-black px-6 py-3 rounded-full shadow-md transition active:scale-95"
+                  >
+                    Load More ({Math.min(40, filteredProducts.length - visibleCount)} more of{' '}
+                    {filteredProducts.length} items)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(filteredProducts.length)}
+                    className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold px-5 py-3 rounded-full transition"
+                  >
+                    Show All {filteredProducts.length}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
       </main>
