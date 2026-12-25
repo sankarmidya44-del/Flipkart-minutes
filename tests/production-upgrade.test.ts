@@ -584,9 +584,11 @@ test('7. Unconfigured payment providers fail fast without reserving stock and ca
   assert.ok(catalog.latestEventSeq > 0);
   const nonAllCategories = catalog.categories.filter((c) => c.slug !== 'all');
   assert.equal(nonAllCategories.length, 14);
+  const uniqueNames = new Set(catalog.products.map((p) => p.name));
+  assert.equal(uniqueNames.size, catalog.products.length, 'Every catalog product name must be unique');
   for (const cat of nonAllCategories) {
     const count = catalog.products.filter((p) => p.categorySlug === cat.slug).length;
-    assert.equal(count, 100, `Expected 100 products in ${cat.slug}, got ${count}`);
+    assert.ok(count >= 8, `Expected at least 8 unique products in ${cat.slug}, got ${count}`);
   }
 });
 

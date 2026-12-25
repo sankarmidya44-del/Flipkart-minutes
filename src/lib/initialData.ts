@@ -1,5 +1,4 @@
-import type { Category, DarkStore } from '@/types';
-import { expandCatalogPerCategory, type BaseCatalogProduct } from './catalog-expander';
+import type { Category, DarkStore, Product } from '@/types';
 
 export const INITIAL_DARK_STORE: DarkStore = {
   id: 'ds-blr-koramangala',
@@ -30,7 +29,9 @@ export const INITIAL_CATEGORIES: Category[] = [
   { id: 'cat-scent', name: 'Scent, Perfumes & Deo', slug: 'scent-perfumes', icon: '🌸', badge: 'Fresh' },
 ];
 
-const CORE_PRODUCTS: BaseCatalogProduct[] = [
+export const INITIAL_PRODUCTS: Array<
+  Omit<Product, 'pricePaise' | 'originalPricePaise' | 'stockOnHand' | 'reservedStock'>
+> = [
   // Dairy & Bread & Eggs
   {
     id: 'prod-milk-amul',
@@ -1697,6 +1698,32 @@ const CORE_PRODUCTS: BaseCatalogProduct[] = [
     stock: 100,
     deliveryTimeMinutes: 5,
   },
+  {
+    id: 'prod-fw-aloe-gel',
+    name: 'Pure Himalayan Aloe Vera Soothing Face Gel',
+    description: '99% pure hydrating aloe vera gel for cooling, acne marks & oil balance.',
+    price: 199,
+    originalPrice: 260,
+    discount: '23% OFF',
+    unit: '150 g Jar',
+    categorySlug: 'facewash-skincare',
+    imageUrl: 'https://images.unsplash.com/photo-1611930022073-b7a4ba5fcccd?auto=format&fit=crop&w=500&q=80',
+    stock: 105,
+    deliveryTimeMinutes: 5,
+  },
+  {
+    id: 'prod-fw-micellar',
+    name: 'Pink Rose Micellar Cleansing Water',
+    description: 'No-rinse gentle makeup remover & hydrating facial toner for sensitive skin.',
+    price: 225,
+    originalPrice: 299,
+    discount: '25% OFF',
+    unit: '200 ml Bottle',
+    categorySlug: 'facewash-skincare',
+    imageUrl: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?auto=format&fit=crop&w=500&q=80',
+    stock: 100,
+    deliveryTimeMinutes: 5,
+  },
 
   // Makeup & Cosmetics
   {
@@ -1778,6 +1805,32 @@ const CORE_PRODUCTS: BaseCatalogProduct[] = [
     imageUrl: 'https://images.unsplash.com/photo-1583241800698-e8ab01830a07?auto=format&fit=crop&w=500&q=80',
     stock: 130,
     deliveryTimeMinutes: 5,
+  },
+  {
+    id: 'prod-mk-mascara',
+    name: 'Lash Sensational Waterproof Volumizing Mascara',
+    description: 'Curved fanning brush mascara that lifts and separates lashes without clumping.',
+    price: 399,
+    originalPrice: 549,
+    discount: '27% OFF',
+    unit: '9.5 ml',
+    categorySlug: 'makeup-beauty',
+    imageUrl: 'https://images.unsplash.com/photo-1631214524020-7e18db9a8f92?auto=format&fit=crop&w=500&q=80',
+    stock: 100,
+    deliveryTimeMinutes: 6,
+  },
+  {
+    id: 'prod-mk-blush',
+    name: 'Cheek Pop Silk Cream Blush & Lip Tint',
+    description: 'Buildable coral-peach cream tint enriched with shea butter for a natural flush.',
+    price: 349,
+    originalPrice: 499,
+    discount: '30% OFF',
+    unit: '10 g',
+    categorySlug: 'makeup-beauty',
+    imageUrl: 'https://images.unsplash.com/photo-1599733594230-6b823276abcc?auto=format&fit=crop&w=500&q=80',
+    stock: 100,
+    deliveryTimeMinutes: 6,
   },
 
   // Scent, Perfumes & Deodorants
@@ -1861,7 +1914,31 @@ const CORE_PRODUCTS: BaseCatalogProduct[] = [
     stock: 100,
     deliveryTimeMinutes: 6,
   },
+  {
+    id: 'prod-scent-citrus',
+    name: 'Bergamot & Cedarwood Fresh Citrus Eau De Toilette',
+    description: 'Energetic Italian bergamot, vetiver & warm cedarwood daytime fragrance.',
+    price: 479,
+    originalPrice: 799,
+    discount: '40% OFF',
+    unit: '100 ml EDT',
+    categorySlug: 'scent-perfumes',
+    imageUrl: 'https://images.unsplash.com/photo-1547887538-e3a2f32cb1cc?auto=format&fit=crop&w=500&q=80',
+    stock: 100,
+    deliveryTimeMinutes: 6,
+  },
+  {
+    id: 'prod-scent-attar',
+    name: 'Pure Alcohol-Free White Musk Roll-On Attar',
+    description: 'Concentrated skin-friendly oil attar with soft clean white musk & sandalwood.',
+    price: 299,
+    originalPrice: 449,
+    discount: '33% OFF',
+    unit: '12 ml Roll-On',
+    categorySlug: 'scent-perfumes',
+    imageUrl: 'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=500&q=80',
+    stock: 110,
+    deliveryTimeMinutes: 5,
+  },
 ];
-
-export const INITIAL_PRODUCTS: BaseCatalogProduct[] = expandCatalogPerCategory(CORE_PRODUCTS, 100);
 
