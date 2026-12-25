@@ -10,6 +10,7 @@ import {
   Store,
   MapPin,
   PackageCheck,
+  Sparkles,
 } from 'lucide-react';
 import { DarkStore } from '@/types';
 import { ConnectionHealth } from '@/hooks/useEventStream';
@@ -26,36 +27,51 @@ interface BannerCarouselProps {
 const BANNERS = [
   {
     id: 1,
-    tag: 'HYPERLOCAL DARK STORE',
-    title: 'Groceries & Daily Essentials, Tracked Live',
+    tag: 'MINUTES MEGA LAUNCH',
+    title: 'Groceries, Fashion, Shoes & Gadgets in Minutes',
     subtitle:
-      'Real-time inventory reservations, dark store packing, and live rider GPS telemetry straight to your doorstep.',
-    cta: 'Shop All Essentials',
+      'From Amul milk & farm fruits to trendy dresses, sneakers, earbuds & smartwatches — real-time stock with live rider GPS.',
+    cta: 'Explore All Deals',
     category: 'all',
-    bgGradient: 'from-[#1e3a8a] via-[#2874F0] to-[#1d4ed8]',
-    emoji: '🛵',
+    bgGradient: 'from-[#0f172a] via-[#1d4ed8] to-[#2874F0]',
+    emoji: '⚡',
+    highlights: ['👗 Dresses', '👟 Shoes', '🎧 Gadgets', '🥛 Groceries'],
   },
   {
     id: 2,
-    tag: 'FARM FRESH DAIRY & EGGS',
-    title: 'Morning Milk, Butter & Artisan Breads',
+    tag: 'FASHION & FOOTWEAR DROP',
+    title: 'Dresses, Kurtis & Cloud Sneakers at 50% OFF',
     subtitle:
-      'Chilled storage at Koramangala Hub #04 with server-verified stock and OTP-secured handover.',
-    cta: 'Shop Dairy & Eggs',
-    category: 'dairy-bread-eggs',
-    bgGradient: 'from-amber-600 via-orange-600 to-rose-700',
-    emoji: '🥛',
+      'Summer wrap dresses, indigo kurtis, linen shirts & cushioned running sneakers delivered straight from Hub #04.',
+    cta: 'Shop Dresses & Fashion',
+    category: 'dresses-fashion',
+    bgGradient: 'from-rose-700 via-pink-700 to-indigo-900',
+    emoji: '👗',
+    highlights: ['Floral Dresses', 'Ethnic Kurtis', 'Linen Shirts', 'Street Hoodies'],
   },
   {
     id: 3,
-    tag: 'CHILLED DRINKS & MUNCHIES',
-    title: 'Snacks, Instant Noodles & Ice Creams',
+    tag: 'SNEAKERS & FOOTWEAR FEST',
+    title: 'Running Sneakers, Loafers & Comfort Sliders',
     subtitle:
-      'Instant cart reservation protects your items while you check out—zero overselling.',
-    cta: 'Browse Snacks',
-    category: 'munchies',
+      'Fresh low-top court sneakers and cushioned everyday sliders ready for instant dispatch.',
+    cta: 'Shop Shoes & Footwear',
+    category: 'shoes-footwear',
     bgGradient: 'from-emerald-700 via-teal-800 to-slate-900',
-    emoji: '🍟',
+    emoji: '👟',
+    highlights: ['Running Shoes', 'White Sneakers', 'Suede Loafers', 'Recovery Sliders'],
+  },
+  {
+    id: 4,
+    tag: 'ELECTRONICS & SMART TECH',
+    title: 'ANC Earbuds, AMOLED Watches & Fast Chargers',
+    subtitle:
+      'Up to 64% OFF on boAt Airdopes, Noise smartwatches, Mi 20000mAh power banks & JBL speakers.',
+    cta: 'Shop Electronics',
+    category: 'electronics',
+    bgGradient: 'from-slate-900 via-indigo-900 to-blue-800',
+    emoji: '🎧',
+    highlights: ['ANC Earbuds', 'Smartwatches', 'Power Banks', '33W GaN'],
   },
 ];
 
@@ -71,7 +87,7 @@ export default function BannerCarousel({
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % BANNERS.length);
-    }, 6000);
+    }, 5500);
     return () => clearInterval(timer);
   }, []);
 
@@ -80,14 +96,14 @@ export default function BannerCarousel({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* Main Hero Carousel */}
-      <div className="lg:col-span-8 relative rounded-3xl overflow-hidden shadow-lg text-white border border-blue-900/10">
+      <div className="lg:col-span-8 relative rounded-3xl overflow-hidden shadow-xl text-white border border-blue-900/15">
         <div
-          className={`bg-gradient-to-br ${banner.bgGradient} p-6 sm:p-8 h-full min-h-[240px] transition-all duration-700 flex flex-col sm:flex-row items-center justify-between gap-6 relative`}
+          className={`bg-gradient-to-br ${banner.bgGradient} p-6 sm:p-8 h-full min-h-[268px] transition-all duration-700 flex flex-col sm:flex-row items-center justify-between gap-6 relative`}
         >
-          <div className="absolute -top-20 -right-20 w-72 h-72 bg-[#FFE500]/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -top-20 -right-20 w-72 h-72 bg-[#FFE500]/20 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-16 -left-16 w-56 h-56 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
-          <div className="space-y-3 text-center sm:text-left z-10 max-w-lg">
+          <div className="space-y-3 text-center sm:text-left z-10 max-w-xl">
             <div className="inline-flex items-center gap-1.5 bg-[#FFE500] text-slate-950 px-3 py-1 rounded-full text-[11px] font-black tracking-wide shadow-sm">
               <Zap className="w-3.5 h-3.5 fill-current" />
               <span>{banner.tag}</span>
@@ -100,6 +116,17 @@ export default function BannerCarousel({
             <p className="text-xs sm:text-sm text-blue-50/90 font-medium leading-relaxed">
               {banner.subtitle}
             </p>
+
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+              {banner.highlights.map((chip) => (
+                <span
+                  key={chip}
+                  className="text-[10px] font-extrabold bg-white/15 backdrop-blur-xs border border-white/20 px-2.5 py-1 rounded-full"
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
 
             <div className="pt-1 flex flex-wrap items-center gap-3 justify-center sm:justify-start">
               <button
@@ -117,10 +144,14 @@ export default function BannerCarousel({
             </div>
           </div>
 
-          <div className="z-10 flex flex-col items-center shrink-0">
+          <div className="z-10 flex flex-col items-center gap-2 shrink-0">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white/15 backdrop-blur-md border border-white/25 shadow-2xl flex items-center justify-center text-5xl sm:text-6xl">
               {banner.emoji}
             </div>
+            <span className="inline-flex items-center gap-1 text-[10px] font-black bg-black/25 px-2.5 py-1 rounded-full border border-white/15">
+              <Sparkles className="w-3 h-3 text-[#FFE500]" />
+              <span>5–7 MIN DELIVERY</span>
+            </span>
           </div>
 
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-20">

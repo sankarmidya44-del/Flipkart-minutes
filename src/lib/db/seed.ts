@@ -28,7 +28,11 @@ export async function seedDatabase(db: DbAdapter): Promise<void> {
       await tx.execute(
         `INSERT INTO categories (id, name, slug, icon, badge, sort_order, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           icon = EXCLUDED.icon,
+           badge = EXCLUDED.badge,
+           sort_order = EXCLUDED.sort_order`,
         [cat.id, cat.name, cat.slug, cat.icon, cat.badge || null, i, now]
       );
     }

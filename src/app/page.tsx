@@ -39,7 +39,9 @@ export default function HomePage() {
     codEnabled: true,
   });
 
-  const [priceFilter, setPriceFilter] = useState<'all' | 'under50' | 'under100' | 'fastSelling'>('all');
+  const [priceFilter, setPriceFilter] = useState<
+    'all' | 'under99' | 'under999' | 'lifestyle' | 'electronics' | 'fastSelling'
+  >('all');
   const [sortBy, setSortBy] = useState<'recommended' | 'priceLow' | 'priceHigh'>('recommended');
 
   const loadSession = useCallback(async () => {
@@ -205,8 +207,11 @@ export default function HomePage() {
         p.categorySlug.toLowerCase().includes(searchQuery.toLowerCase());
 
       let matchesPrice = true;
-      if (priceFilter === 'under50') matchesPrice = p.price <= 50;
-      if (priceFilter === 'under100') matchesPrice = p.price <= 100;
+      if (priceFilter === 'under99') matchesPrice = p.price <= 99;
+      if (priceFilter === 'under999') matchesPrice = p.price <= 999;
+      if (priceFilter === 'lifestyle')
+        matchesPrice = ['dresses-fashion', 'shoes-footwear'].includes(p.categorySlug);
+      if (priceFilter === 'electronics') matchesPrice = p.categorySlug === 'electronics';
       if (priceFilter === 'fastSelling') matchesPrice = Boolean(p.isFastSelling);
 
       return matchesCategory && matchesSearch && matchesPrice;
@@ -257,38 +262,115 @@ export default function HomePage() {
         {/* Visual Shop by Category Grid */}
         {!searchQuery && activeCategory === 'all' && categories.length > 0 && (
           <section className="space-y-3">
-            <div className="flex items-center gap-2">
-              <LayoutGrid className="w-4 h-4 text-[#2874F0]" />
-              <h2 className="text-sm font-black text-slate-900 uppercase tracking-wide">
-                Shop by Category
-              </h2>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <LayoutGrid className="w-4 h-4 text-[#2874F0]" />
+                <h2 className="text-sm font-black text-slate-900 uppercase tracking-wide">
+                  Shop by Category
+                </h2>
+              </div>
+              <span className="text-[11px] font-bold text-slate-500">
+                Groceries, Fashion, Footwear &amp; Tech
+              </span>
             </div>
-            <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               {categories.map((cat) => {
                 const count =
                   cat.slug === 'all'
                     ? products.length
                     : products.filter((p) => p.categorySlug === cat.slug).length;
+                const isHighlight = ['dresses-fashion', 'shoes-footwear', 'electronics'].includes(
+                  cat.slug
+                );
                 return (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => setActiveCategory(cat.slug)}
-                    className="bg-white hover:bg-blue-50/60 border border-slate-200/80 hover:border-blue-300 rounded-2xl p-3 text-center transition shadow-2xs hover:shadow-sm group flex flex-col items-center gap-1.5"
+                    className={`rounded-2xl p-3.5 text-left transition shadow-2xs hover:shadow-md group flex items-center gap-3 border ${
+                      isHighlight
+                        ? 'bg-gradient-to-br from-blue-50/90 via-white to-amber-50/60 border-blue-200/80 hover:border-[#2874F0]'
+                        : 'bg-white hover:bg-blue-50/50 border-slate-200/80 hover:border-blue-300'
+                    }`}
                   >
-                    <div className="w-11 h-11 rounded-2xl bg-slate-100 group-hover:bg-blue-100/70 flex items-center justify-center text-2xl transition">
+                    <div
+                      className={`w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shrink-0 transition ${
+                        isHighlight
+                          ? 'bg-gradient-to-br from-[#2874F0]/15 to-[#FFE500]/30 group-hover:scale-105'
+                          : 'bg-slate-100 group-hover:bg-blue-100/70'
+                      }`}
+                    >
                       {cat.icon}
                     </div>
-                    <div className="text-[11px] font-extrabold text-slate-800 line-clamp-1">
-                      {cat.name}
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-slate-900 truncate group-hover:text-[#2874F0]">
+                        {cat.name}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[10px] font-semibold text-slate-500">
+                          {count} items
+                        </span>
+                        {cat.badge && (
+                          <span className="text-[9px] font-black bg-[#FFE500] text-slate-950 px-1.5 py-0.5 rounded-full uppercase">
+                            {cat.badge}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <span className="text-[10px] font-semibold text-slate-400">
-                      {count} items
-                    </span>
                   </button>
                 );
               })}
             </div>
+          </section>
+        )}
+
+        {/* Department Spotlight Strip */}
+        {!searchQuery && activeCategory === 'all' && priceFilter === 'all' && products.length > 0 && (
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button
+              type="button"
+              onClick={() => setActiveCategory('dresses-fashion')}
+              className="text-left rounded-3xl p-5 bg-gradient-to-br from-rose-600 via-pink-600 to-fuchsia-700 text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <span className="bg-white/20 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
+                  Trending Fashion
+                </span>
+                <h3 className="text-lg font-black leading-tight">Dresses, Kurtis &amp; Hoodies</h3>
+                <p className="text-xs text-pink-100">Up to 50% OFF • Ready to ship</p>
+              </div>
+              <div className="text-5xl shrink-0">👗</div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveCategory('shoes-footwear')}
+              className="text-left rounded-3xl p-5 bg-gradient-to-br from-emerald-600 via-teal-700 to-cyan-800 text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <span className="bg-[#FFE500] text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
+                  New Drop
+                </span>
+                <h3 className="text-lg font-black leading-tight">Sneakers, Loafers &amp; Slides</h3>
+                <p className="text-xs text-emerald-100">Starting ₹349 • Express dispatch</p>
+              </div>
+              <div className="text-5xl shrink-0">👟</div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveCategory('electronics')}
+              className="text-left rounded-3xl p-5 bg-gradient-to-br from-slate-900 via-indigo-900 to-[#2874F0] text-white shadow-md hover:shadow-xl hover:-translate-y-0.5 transition flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <span className="bg-[#FFE500] text-slate-950 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
+                  Smart Tech
+                </span>
+                <h3 className="text-lg font-black leading-tight">Earbuds, Watches &amp; Gear</h3>
+                <p className="text-xs text-blue-100">Up to 64% OFF • Genuine tech</p>
+              </div>
+              <div className="text-5xl shrink-0">🎧</div>
+            </button>
           </section>
         )}
 
@@ -301,8 +383,10 @@ export default function HomePage() {
             </span>
             {[
               { id: 'all', label: 'All Items' },
-              { id: 'under50', label: 'Under ₹50' },
-              { id: 'under100', label: 'Under ₹100' },
+              { id: 'under99', label: 'Under ₹99' },
+              { id: 'under999', label: 'Under ₹999' },
+              { id: 'lifestyle', label: 'Dresses & Shoes' },
+              { id: 'electronics', label: 'Electronics' },
               { id: 'fastSelling', label: 'Best Sellers' },
             ].map((f) => (
               <button
@@ -366,7 +450,7 @@ export default function HomePage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
               {products
                 .filter((p) => p.isFastSelling)
-                .slice(0, 5)
+                .slice(0, 10)
                 .map((product) => {
                   const inCart = cart.find((i) => i.productId === product.id)?.quantity || 0;
                   return (
